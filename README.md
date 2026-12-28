@@ -30,26 +30,26 @@ The battery is not the limiting factor here. The longest route is 1.22 km and a 
 
 ### Benchmark: 100 customers
 
-Both methods were also tested on 10 larger instances. The model started from the heuristic solution and had 5 minutes per instance. The gap shows how much shorter the best possible plan could still be, at most.
+Both methods were also tested on 10 larger instances, with the same model, constraints and objective as on the campus. The model started from the heuristic solution and had 5 minutes per instance. The gap shows by how much the objective could still be improved, at most.
 
-| Instance | Heuristic: robots | Heuristic: distance | Model: robots | Model: distance | Lower bound | Gap |
-|---|---|---|---|---|---|---|
-| c101_21 | 14 | 1,164.6 | 12 | 1,037.9 | 1,037.9 | optimal |
-| c109_21 | 12 | 1,076.1 | 11 | 921.2 | 717.4 | 22.1% |
-| c201_21 | 11 | 1,059.8 | 10 | 937.1 | 852.8 | 9.0% |
-| c208_21 | 10 | 974.1 | 10 | 932.6 | 722.1 | 22.6% |
-| r101_21 | 28 | 1,848.8 | 19 | 1,533.8 | 1,533.8 | optimal |
-| r112_21 | 11 | 1,013.1 | 10 | 955.2 | 719.5 | 24.7% |
-| r201_21 | 17 | 1,398.8 | 9 | 1,115.0 | 1,098.1 | 1.5% |
-| r211_21 | 8 | 909.2 | 8 | 874.7 | 745.0 | 14.8% |
-| rc101_21 | 25 | 2,140.0 | 15 | 1,584.0 | 1,503.8 | 5.1% |
-| rc108_21 | 11 | 1,151.4 | 11 | 1,127.1 | 749.5 | 33.5% |
+| Instance | Heuristic: robots | Heuristic: distance | Model: robots | Model: distance | Model: objective | Lower bound | Gap |
+|---|---|---|---|---|---|---|---|
+| c101_21 | 15 | 1,274.2 | 12 | 1,164.3 | 34,188 | 34,188 | optimal |
+| c109_21 | 14 | 1,181.3 | 12 | 1,091.8 | 34,116 | 28,262 | 17.2% |
+| c201_21 | 12 | 1,210.5 | 11 | 1,104.7 | 31,377 | 28,499 | 9.2% |
+| c208_21 | 11 | 1,145.3 | 11 | 1,111.5 | 31,384 | 28,293 | 9.8% |
+| r101_21 | 28 | 1,848.8 | 16 | 1,649.8 | 45,682 | 45,682 | optimal |
+| r112_21 | 11 | 1,029.8 | 10 | 950.7 | 28,471 | 22,734 | 20.1% |
+| r201_21 | 17 | 1,398.8 | 11 | 1,186.6 | 31,459 | 23,098 | 26.6% |
+| r211_21 | 12 | 1,043.1 | 9 | 904.8 | 25,673 | 22,761 | 11.3% |
+| rc101_21 | 25 | 2,135.5 | 16 | 1,719.7 | 45,752 | 32,376 | 29.2% |
+| rc108_21 | 13 | 1,353.8 | 13 | 1,333.7 | 37,110 | 25,534 | 31.2% |
 
 ![Heuristic, model and lower bound on the benchmark](results/benchmark.png)
 
-- The heuristic plans are 14% longer than the model's on average. The difference is largest when time windows are short compared with the working day (up to 35%) and small for most instances with wide ones.
-- The model proves optimality for two instances in about 0.1 seconds. For instances with wide time windows, large gaps remain after 5 minutes.
-- The robots have a capacity of 200 and no battery limit, because the charging stations of the original data are not part of this project. The number of robots is not limited, and every customer can be reached in time, so all instances are feasible.
+- The heuristic needs 158 robots in total and the model 121. The heuristic plans are also 11% longer on average. The difference is largest when time windows are short compared with the working day.
+- The model proves optimality for two instances within 5 seconds. For the others, gaps of 9% to 31% remain after 5 minutes.
+- Robots have a capacity of 200 and one battery charge for a distance of 120. There are no charging stations. I chose 120 because the farthest customer needs 117.05 to get there and back, so every customer can be served and all instances are feasible.
 
 ## Setup
 
@@ -96,14 +96,17 @@ This started as an ENS 491/492 graduation project at Sabancı University (2023),
 - The heuristic compared kilometres with the battery capacity in watt-hours, so the campus battery limit had no effect. It also ignored service times. It needed 6 robots, and the corrected version needs 5.
 - All 10 benchmark results contained routes that broke time window or battery limits, and 20 to 60 of the 100 customers were too far away to reach and return on one charge. Those results are replaced.
 - 2-opt did not check whether a shorter route was still feasible.
-- The model added driving times in hours to time windows in minutes. It also did not check the battery or the closing time on the way back to the depot.
-- After two hours, the old model still had an optimality gap of 80%. A lower bound on the number of robots now allows a proof of optimality within seconds. Every big-M constraint also has its own tight constant now, where the old model used 10,000,000,000 for all time constraints.
+- The code of the model added driving times in hours to time windows in minutes. It also left out the battery check for the way back to the depot, which is part of the model in the project report.
+- After two hours, the old model still had an optimality gap of 80%. A lower bound on the number of robots now allows a proof of optimality within seconds. Every big-M constraint also has its own tight constant now, where the old code used 10,000,000,000 for all time constraints.
+
+The mathematical model itself is the one from the project. The added solver improvements are listed in the PDF, together with one new rule: robots must return before the depot closes.
 
 ## Limitations
 
 - Distances are straight lines. Real campus paths are longer.
 - Speed and battery use are constant and do not depend on slopes, load or weather.
 - Each robot makes one trip and does not recharge.
+- The battery range of the benchmark robots is an assumption and not part of the original data.
 - For 8 of the 10 benchmark instances, the best possible plan is not known.
 - The heuristic is weak when time windows are short.
 

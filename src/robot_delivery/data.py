@@ -10,8 +10,9 @@ DATA = Path("data")
 # Based on the Starship delivery robot. A full battery (1260 Wh) lasts for 2.4 km.
 CAMPUS_ROBOT = Robot(capacity=10, speed=6 / 60, cost=2752, battery=1260, consumption=1260 / 2.4)
 
-# The benchmark files have no charging stations, so the battery is not limited here.
-BENCHMARK_ROBOT = Robot(capacity=200, speed=1)
+# There are no charging stations, so one charge must cover the whole route. The farthest customer
+# needs 117.05 to get there and back. 120 is the smallest round value that can reach everyone.
+BENCHMARK_ROBOT = Robot(capacity=200, speed=1, cost=2752, battery=120, consumption=1)
 
 
 def load_campus(path: Path = DATA / "campus.csv") -> Problem:

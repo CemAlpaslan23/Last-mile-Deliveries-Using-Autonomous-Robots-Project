@@ -40,7 +40,7 @@ The original method only looks at the capacity. Here, a joined tour $0 -> i_1 ->
 
 *Campus, 15 customers.* The heuristic needs 5 robots and 4.247 km. 2-opt shortens this to 4.225 km, which the mathematical model proves to be optimal.
 
-*Benchmark, 100 customers.* The model column shows the best distance that the mathematical model found in 5 minutes, starting from the heuristic solution.
+*Benchmark, 100 customers.* The robots have a capacity of 200 and a battery for a distance of 120. The model columns show the best plan that the mathematical model found in 5 minutes, starting from the heuristic solution. Both methods use the same objective, the distance plus 2,752 per robot.
 
 #let runs = json("../results/benchmark_model.json").instances
 #let savings = json("../results/summary.json").benchmark
@@ -52,18 +52,18 @@ The original method only looks at the capacity. Here, a joined tour $0 -> i_1 ->
   table(
     columns: 7,
     align: (left, right, right, right, right, right, right),
-    table.header([*Instance*], [*Robots*], [*Savings*], [*+ 2-opt*], [*Model robots*], [*Model*], [*Longer than model*]),
+    table.header([*Instance*], [*Robots*], [*Savings*], [*+ 2-opt*], [*Model robots*], [*Model*], [*Extra distance*]),
     ..runs.map(r => (
       r.instance, str(r.heuristic_robots), number(savings.at(r.instance).distance_savings), number(r.heuristic_distance),
       str(r.model_robots), number(r.model_distance), number((r.heuristic_distance / r.model_distance - 1) * 100) + "%",
     )).flatten(),
   ),
-  caption: [Distances of the heuristic and the model on the benchmark.],
+  caption: [Robots and distances of the heuristic and the model on the benchmark.],
 )
 
-#figure(image("../results/benchmark.png", width: 72%), caption: [Heuristic, model and lower bound for each instance.])
+#figure(image("../results/benchmark.png", width: 60%), caption: [Heuristic, model and lower bound for each instance.])
 
-On average, the heuristic plans are 14% longer than the plans of the model. The difference is largest when time windows are short compared with the working day (r101, r201 and rc101: 21% to 35%), and there the heuristic also uses many more robots. It joins tours by distance only and never undoes a join. An early join can therefore block better combinations, and with short time windows few alternatives are left. For the instances with wide time windows, c208, r112, r211 and rc108, the difference is 2% to 6%.
+The heuristic plans use 158 robots in total and the plans of the model 121. Their distance is 11% longer on average. The difference is largest when time windows are short compared with the working day: 28 robots and not 16 for r101, 25 and not 16 for rc101, 17 and not 11 for r201. The heuristic joins tours by distance only and never undoes a join. An early join can therefore block better combinations, and with short time windows few alternatives are left. For c208 and rc108, both methods use the same number of robots and the distances differ by 3% or less.
 
 The strength of the heuristic is speed. It is useful for a quick plan or as a starting point for the model.
 

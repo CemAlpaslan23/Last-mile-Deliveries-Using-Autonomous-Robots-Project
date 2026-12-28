@@ -1,6 +1,10 @@
 #import "style.typ": report
 #show: report.with("Mathematical Model", "Routing delivery robots with time windows and battery limits")
 #set math.equation(numbering: "(1)")
+#show ref: it => link(
+  it.element.location(),
+  numbering("(1)", ..counter(math.equation).at(it.element.location())),
+)
 #show figure: set block(above: 1.4em, below: 1.4em)
 
 = Problem
@@ -14,8 +18,7 @@ This is a vehicle routing problem with time windows (VRPTW) and a battery limit.
 #table(
   columns: (auto, 1fr),
   table.header([*Symbol*], [*Meaning*]),
-  [$N$, $N_0$], [Customers, and customers together with the depot 0],
-  [$A$], [Possible trips $(i, j)$ with $i != j$. Trips that can never be on time or that exceed the capacity are left out],
+  [$V$, $V_0$], [Customers, and customers together with the depot 0],
   [$d_(i j)$, $t_(i j)$], [Distance and driving time from $i$ to $j$],
   [$q_i$, $s_i$], [Demand and service time at $i$. At the depot, $q_0 = 0$ and $s_0$ is the loading time],
   [$e_i$, $l_i$], [Earliest and latest start of service at $i$],
@@ -28,46 +31,65 @@ This is a vehicle routing problem with time windows (VRPTW) and a battery limit.
 
 = Mathematical model
 
-$ min quad sum_((i,j) in A) d_(i j) x_(i j) + F sum_(j in N) x_(0 j) $ <obj>
+This is the model of the graduation project, which was done in a group of five. The numbers are the same as in the project report.
+
+$ min quad sum_(i,j in V_0) d_(i j) x_(i j) + F sum_(i in V_0) x_(0 i) $ <obj>
 
 subject to
 
-$ sum_(j) x_(i j) = 1, quad sum_(j) x_(j i) = 1 quad & forall i in N $ <visit>
-$ sum_(j in N) x_(0 j) >= ceil(sum_(i in N) q_i \/ C) quad & $ <robots>
-$ b_j >= b_i + s_i + t_(i j) - M^"time"_(i j) (1 - x_(i j)) quad & forall (i, j) in A, j != 0 $ <time>
-$ u_j <= u_i - q_i + M^"load"_(i j) (1 - x_(i j)) quad & forall (i, j) in A, j != 0 $ <load>
-$ y_j <= y_i - h d_(i j) + M^"bat"_(i j) (1 - x_(i j)) quad & forall (i, j) in A, j != 0 $ <battery>
-$ e'_i <= b_i <= l'_i, quad q_i <= u_i <= C, quad h d_(i 0) <= y_i <= Q - h d_(0 i) quad & forall i in N $ <bounds>
-$ x_(i j) in {0, 1} quad & forall (i, j) in A $ <domain>
+$ sum_(j in V_0) x_(i j) = 1 quad & forall i in V $ <leave>
+$ sum_(i in V_0) x_(i j) = 1 quad & forall j in V $ <enter>
+$ b_i + s_i + t_(i j) - M (1 - x_(i j)) <= b_j quad & forall i in V_0, j in V $ <time>
+$ e_j <= b_j <= l_j quad & forall j in V_0 $ <window>
+$ 0 <= u_j <= u_i - q_i x_(i j) + C (1 - x_(i j)) quad & forall i in V_0, j in V, i != j $ <load>
+$ 0 <= u_0 <= C quad & $ <loadzero>
+$ q_j <= u_j <= C quad & forall j in V_0 $ <loadb>
+$ sum_(j in V) x_(0 j) >= 1 quad & $ <robots>
+$ 0 <= y_j <= y_i - h d_(i j) x_(i j) + Q (1 - x_(i j)) quad & forall i in V_0, j in V, i != j $ <battery>
+$ y_0 = Q quad & $ <full>
+$ y_i >= sum_(j in V_0, j != i) h d_(i j) x_(i j) quad & forall i in V_0 $ <home>
+$ x_(i j) in {0, 1} quad & forall i, j in V_0 $ <d1>
+$ b_i >= 0 quad & forall i in V_0 $ <d2>
+$ u_i >= 0 quad & forall i in V_0 $ <d3>
+$ y_i >= 0 quad & forall i in V_0 $ <d4>
 
-- @obj adds the distance and the fixed cost. In the campus problem $F$ is much larger than any distance, so fewer robots always comes first.
-- @visit: every customer is entered once and left once.
-- @robots: there must be enough robots to carry the total demand. This is true for every feasible plan, but stating it gives the solver a much better lower bound.
-- @time: service at $j$ starts after the service at $i$ and the drive. An early robot waits.
-- @load and @battery: load and battery level go down along the route. The battery constraints are left out when the battery is not limited.
-- @bounds: the ranges explained in the next section. They also make sure that a robot can return to the depot in time and with enough charge.
+- @obj: total distance plus the fixed cost of the robots. $F$ is much larger than the distances that can be saved, so fewer robots comes first.
+- @leave and @enter: every customer is visited exactly once.
+- @time and @window: service at $j$ starts after the service at $i$ and the drive, and within the time window. An early robot waits.
+- @load to @loadb: the load decreases by the demand of each customer and always covers the next one.
+- @robots: at least one robot leaves the depot.
+- @battery to @home: robots start with a full battery, the level drops with the distance, and the charge must cover the next trip, including the trip back to the depot.
+- @d1 to @d4: ranges of the variables.
 
-= Tight big-M constants
+There are no charging stations, so one charge has to cover the whole route.
 
-@time, @load and @battery must only apply when the trip $(i, j)$ is used. The constant $M$ switches a constraint off when $x_(i j) = 0$. One very large value for all of them would work, but it is weak: the solver starts with a relaxed model in which $x_(i j)$ may be a fraction, and with a huge $M$ even a tiny change in $x_(i j)$ makes the constraint meaningless. Huge values also cause rounding problems. So each constraint gets its own smallest valid value, in two steps.
+= Stronger constraints for the solver
 
-*Step 1: tighten the ranges.* A robot cannot reach $i$ before it has been loaded and has driven there, and it must be able to return before the depot closes:
+The code solves this model with the same objective and variables. The constraints are written in a stronger form that helps the solver. One rule is new: a robot must be back when the depot closes, $b_i + s_i + t_(i 0) <= l_0$. The report did not include it. It does not change the campus result, and it has no effect on the benchmark, where the time windows already guarantee it.
 
-$ e'_i = max(e_i, e_0 + s_0 + t_(0 i)), quad l'_i = min(l_i, l_0 - s_i - t_(i 0)) $
+*Number of robots.* The robots must carry the total demand, so @robots can be replaced by
 
-In the same way, the battery level at $i$ is at most $Q - h d_(0 i)$ and at least $h d_(i 0)$.
+$ sum_(j in V) x_(0 j) >= ceil(sum_(i in V) q_i \/ C) $
 
-*Step 2: calculate each constant from these ranges.*
+Every feasible plan satisfies this. On the campus it raises the lower limit from 1 to 5 robots, which is what allows a quick proof of optimality.
+
+*Tight ranges.* A robot cannot reach $i$ before it has been loaded and has driven there, and it must be able to return:
+
+$ e'_i = max(e_i, e_0 + s_0 + t_(0 i)), quad l'_i = min(l_i, l_0 - s_i - t_(i 0)), quad h d_(i 0) <= y_i <= Q - h d_(0 i) quad forall i in V $
+
+*Tight big-M constants.* @time, @load and @battery must only apply when the trip $(i, j)$ is used. The constant $M$ switches a constraint off when $x_(i j) = 0$. A single very large value works, but it is weak: the solver starts with a relaxed model in which $x_(i j)$ may be a fraction, and with a huge $M$ even a tiny change in $x_(i j)$ makes the constraint meaningless. Huge values also cause rounding problems. So each constraint gets its own smallest valid value:
 
 $ M^"time"_(i j) &= max(0, l'_i + s_i + t_(i j) - e'_j) \
   M^"load"_(i j) &= C \
-  M^"bat"_(i j) &= max(0, (Q - h d_(0 j)) - h d_(i 0) + h d_(i j)) $
+  M^"battery"_(i j) &= max(0, (Q - h d_(0 j)) - y^"min"_i + h d_(i j)) $
 
-For the load, no smaller value is valid: the load after serving $i$ can be 0 while the load at $j$ is $C$.
+Here $y^"min"_i$ is the lowest possible battery level at $i$: $h d_(i 0)$ for a customer, and $Q$ for the depot because of @full.
 
-The same ranges show which trips are impossible, for example because $e'_i + s_i + t_(i j) > l'_j$. These trips are not in $A$, so they need no variable at all.
+For the load, the value in @load is already the smallest one: the load after serving $i$ can be 0 while the load at $j$ is $C$.
 
-*Effect.* The table at the end shows the lower bound of the relaxed model with tight constants and with $M = 10,000$ everywhere. Tight constants raise it by up to 2%, and by 11% for rc101. The solution time hardly changed in my tests, because Gurobi tightens loose constants itself before it starts (presolve). The tight values make the model safer and less dependent on that step.
+*Impossible trips.* Trips that can never be on time, exceed the capacity or need too much battery get no variable at all.
+
+*Effect.* The table at the end shows the lower bound of the relaxed model with tight constants and with $M = 10,000$ everywhere. The difference is below 0.5%, because the fixed cost of the robots makes up most of the objective. In earlier tests with the distance as the only objective, tight constants raised the bound by up to 11%. The solution time hardly changed in either case, because Gurobi tightens loose constants itself before it starts (presolve). The tight values make the model safer and less dependent on that step.
 
 = Gurobi settings
 
@@ -82,37 +104,38 @@ The same ranges show which trips are impossible, for example because $e'_i + s_i
   [`TimeLimit`], [300 s], [300 s], [Limit per problem],
 )
 
-I compared several settings. On the campus problem, the default focus proved optimality in about 2 seconds, while `MIPFocus = 1` needed more than 15. On four hard benchmark instances with 40 seconds each, `MIPFocus = 1` with `Heuristics = 0.3` gave the smallest average gap. The differences were small there: the average gap was less than 1 percentage point below that of the default settings. More aggressive cuts and presolve (value 2) gave a larger average gap.
+I compared several settings. On the campus problem, the default focus proved optimality in about 2 seconds, while `MIPFocus = 1` needed more than 15. On four hard benchmark instances with 40 seconds each, `MIPFocus = 1` with `Heuristics = 0.3` gave the smallest average gap. The average was 19.8%, compared with 21.3% for the default settings. Most of the difference comes from one instance, where the plan needed one robot less. `MIPFocus = 2` with more aggressive cuts and presolve (value 2) gave 23.5%.
 
 = Results
 
 *Campus, 15 customers.* The total demand is 41 and a robot carries 10, so at least 5 robots are needed. The model finds a plan with 5 robots and 4.225 km and proves that it is optimal.
 
-#figure(image("../results/campus_routes.png", width: 100%), caption: [Campus routes of the savings heuristic before 2-opt, and of the model. D is the depot.])
+#figure(image("../results/campus_routes.png", width: 85%), caption: [Campus routes of the savings heuristic before 2-opt, and of the model. D is the depot.])
 
-*Benchmark, 100 customers.* The objective is the distance only. Each run starts from the solution of the savings heuristic and stops after 5 minutes. The gap shows how much shorter the best possible plan could still be, at most.
+*Benchmark, 100 customers.* The model, the constraints and the objective are the same as for the campus, with $F = 2752$. The robots have a capacity of 200, a speed of 1 and a battery of $Q = 120$ with $h = 1$, so a route can be at most 120 long. The value 120 is my choice: the farthest customer needs 117.05 to get there and back, and with the 65.48 used in the original project, 20 to 60 of the 100 customers could not be served at all. The number of robots is not limited, so all instances are feasible.
+
+Each run starts from the solution of the savings heuristic and stops after 5 minutes. The gap shows by how much the objective could still be improved, at most.
 
 #let runs = json("../results/benchmark_model.json").instances
+#let whole(value) = str(calc.round(value))
 #let number(value) = {
   let text = str(calc.round(value, digits: 1))
   if "." in text { text } else { text + ".0" }
 }
 #figure(
-  table(
-    columns: 8,
-    align: (left, right, right, right, right, right, right, right),
-    table.header([*Instance*], [*Robots*], [*Distance*], [*Lower bound*], [*Gap*], [*Time (s)*], [*Relaxed, tight $M$*], [*Relaxed, loose $M$*]),
+  text(size: 9pt, hyphenate: false, table(
+    columns: 9,
+    align: (left, right, right, right, right, right, right, right, right),
+    table.header([*Instance*], [*Robots*], [*Distance*], [*Objective*], [*Bound*], [*Gap*], [*Time (s)*], [*Relaxed\ tight*], [*Relaxed\ loose*]),
     ..runs.map(r => (
-      r.instance, str(r.model_robots), number(r.model_distance), number(r.lower_bound),
-      number(r.gap * 100) + "%", number(r.seconds), number(r.relaxation_tight_big_m), number(r.relaxation_loose_big_m),
+      r.instance, str(r.model_robots), number(r.model_distance), whole(r.model_cost), whole(r.lower_bound),
+      number(r.gap * 100) + "%", number(r.seconds), whole(r.relaxation_tight_big_m), whole(r.relaxation_loose_big_m),
     )).flatten(),
-  ),
-  caption: [Mathematical model on the benchmark.],
+  )),
+  caption: [Mathematical model on the benchmark. The last two columns are the bounds of the relaxed model with tight and loose big-M constants.],
 )
 
-The model proves optimality for c101 and r101 in about 0.1 seconds. Their time windows are short, so few trips are possible. With wide time windows (c109, c208, r112, rc108), many more orders are possible and gaps of 22% to 34% remain after 5 minutes. A large gap does not mean that the plan is bad by that amount: the lower bound may also be far too low.
-
-The benchmark has no battery limit, because its charging stations are not part of this project. The number of robots is not limited either, and every customer can be served by a robot alone, so all instances are feasible. The robots have a capacity of 200.
+The model proves optimality for c101 in 2 seconds and for r101 in 5 seconds. Their time windows are short, so few trips are possible. For the other instances, gaps of 9% to 31% remain after 5 minutes. A large part of these gaps comes from the number of robots: the lower bound mostly reflects the robots needed for the total demand, while time windows and batteries often require more. A gap therefore does not mean that the plan is bad by that amount.
 
 = Reference
 

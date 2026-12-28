@@ -29,19 +29,29 @@ def plot_benchmark(rows: list[dict], path: Path) -> None:
     """Compare the heuristic, the model and the lower bound on each benchmark instance."""
     fig, ax = plt.subplots(figsize=(9, 5))
     for y, row in enumerate(rows):
-        ax.plot([row["lower_bound"], row["heuristic_distance"]], [y, y], color="#d0d0d0", zorder=1)
-    for key, label, color, marker in (
-        ("lower_bound", "Lower bound", "#666666", "|"),
-        ("model_distance", "Mathematical model (5 min)", COLORS[0], "o"),
-        ("heuristic_distance", "Savings heuristic + 2-opt", COLORS[1], "D"),
+        ax.plot([row["lower_bound"], row["heuristic_cost"]], [y, y], color="#d0d0d0", zorder=1)
+    for order, (key, label, color, marker) in enumerate(
+        (
+            ("lower_bound", "Lower bound", "#666666", "|"),
+            ("model_cost", "Mathematical model (5 min)", COLORS[0], "o"),
+            ("heuristic_cost", "Savings heuristic + 2-opt", COLORS[1], "D"),
+        )
     ):
         values = [row[key] for row in rows]
-        size = 140 if marker == "|" else 50
-        ax.scatter(values, range(len(rows)), s=size, color=color, marker=marker, label=label)
+        size = {"|": 140, "o": 40, "D": 70}[marker]
+        ax.scatter(
+            values,
+            range(len(rows)),
+            s=size,
+            color=color,
+            marker=marker,
+            label=label,
+            zorder=4 - order,
+        )
     ax.set_yticks(range(len(rows)), [row["instance"] for row in rows])
     ax.invert_yaxis()
     ax.set_xlim(left=0)
-    ax.set_xlabel("Total distance")
+    ax.set_xlabel("Objective: distance plus 2,752 per robot")
     ax.set_title("Benchmark with 100 customers", loc="left", pad=28)
     ax.legend(ncols=3, loc="lower left", bbox_to_anchor=(0, 1), frameon=False, fontsize=9)
     ax.spines[["top", "right"]].set_visible(False)
