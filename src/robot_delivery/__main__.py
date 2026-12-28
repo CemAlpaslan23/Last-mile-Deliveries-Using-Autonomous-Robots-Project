@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 
 from robot_delivery import data
+from robot_delivery.benchmark import solve_with_heuristic, solve_with_model
 from robot_delivery.milp import MathematicalModel
-from robot_delivery.plots import plot_campus
+from robot_delivery.plots import plot_benchmark, plot_campus
 from robot_delivery.savings import SavingsHeuristic, two_opt
 from robot_delivery.solution import Solution
 
@@ -22,12 +23,12 @@ def describe(solution: Solution) -> dict:
     }
 
 
-def solve_campus(time_limit: float) -> dict:
+def solve_campus() -> dict:
     """Solve the campus problem with every method and draw the routes."""
     problem = data.load_campus()
     savings = SavingsHeuristic(problem).solve()
     improved = two_opt(savings)
-    result = MathematicalModel(problem).solve(time_limit)
+    result = MathematicalModel(problem).solve()
     print(f"Mathematical model: {result.runtime:.1f} s, optimal: {result.proven_optimal}")
 
     solutions = {
@@ -48,35 +49,40 @@ def solve_campus(time_limit: float) -> dict:
     return summary
 
 
-def solve_benchmark() -> dict:
-    """Solve the 10 benchmark instances with the savings heuristic, with and without 2-opt."""
-    summary = {}
-    for path in data.benchmark_files():
-        problem = data.load_benchmark(path)
-        savings = SavingsHeuristic(problem).solve()
-        improved = two_opt(savings)
-        savings.check()
-        improved.check()
-        summary[problem.name] = {
-            "robots": len(savings.routes),
-            "distance_savings": round(savings.distance, 2),
-            "distance_with_2opt": round(improved.distance, 2),
-        }
-    return summary
+def save(name: str, content: dict) -> None:
+    """Write results to a JSON file."""
+    RESULTS.mkdir(exist_ok=True)
+    text = json.dumps(content, indent=2) + "\n"
+    (RESULTS / name).write_text(text, encoding="utf-8", newline="\n")
 
 
 def main() -> None:
     """Run everything, print the results and save them."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--time-limit", type=float, default=300, help="seconds for the mathematical model"
+        "--large-model",
+        action="store_true",
+        help="solve the benchmark with the mathematical model (needs a full Gurobi licence)",
+    )
+    parser.add_argument(
+        "--time-limit", type=float, default=300, help="seconds per instance for --large-model"
     )
     args = parser.parse_args()
+    if args.large_model:
+        result = solve_with_model(args.time_limit)
+        save("benchmark_model.json", result)
+        plot_benchmark(result["instances"], RESULTS / "benchmark.png")
+        print(f"{'Instance':12}{'Heuristic':>10}{'Model':>10}{'Bound':>10}{'Gap':>8}{'Time':>8}")
+        for row in result["instances"]:
+            print(
+                f"{row['instance']:12}{row['heuristic_distance']:10.2f}{row['model_distance']:10.2f}"
+                f"{row['lower_bound']:10.2f}{row['gap']:8.1%}{row['seconds']:8.1f} s"
+            )
+        return
 
     RESULTS.mkdir(exist_ok=True)
-    summary = {"campus": solve_campus(args.time_limit), "benchmark": solve_benchmark()}
-    text = json.dumps(summary, indent=2) + "\n"
-    (RESULTS / "summary.json").write_text(text, encoding="utf-8", newline="\n")
+    summary = {"campus": solve_campus(), "benchmark": solve_with_heuristic()}
+    save("summary.json", summary)
 
     for name, row in summary["campus"].items():
         print(f"{name:28}{row['robots']:3} robots{row['distance']:9.3f} km{row['cost']:12.2f} cost")
