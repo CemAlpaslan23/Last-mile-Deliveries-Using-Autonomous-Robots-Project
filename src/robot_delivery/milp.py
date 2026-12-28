@@ -1,12 +1,48 @@
 """Mixed-integer linear programming model, solved with Gurobi."""
 
+import math
 from dataclasses import dataclass
 
 import gurobipy as gp
 from gurobipy import GRB
 
 from robot_delivery.problem import Problem
-from robot_delivery.solution import Route, Solution
+from robot_delivery.solution import TOLERANCE, Route, Solution
+
+
+@dataclass(frozen=True)
+class SolverSettings:
+    """Gurobi parameters. The default of -1 lets Gurobi decide."""
+
+    time_limit: float = 300  # seconds
+    mip_gap: float = 0  # stop at this relative gap
+    mip_gap_abs: float = 1e-4  # stop at this absolute gap
+    mip_focus: int = 0  # 1: find good solutions, 2: prove optimality, 3: raise the bound
+    cuts: int = -1  # 0 (none) to 3 (very aggressive)
+    presolve: int = -1  # 0 (off) to 2 (aggressive)
+    symmetry: int = -1  # 0 (off) to 2 (aggressive)
+    heuristics: float = 0.05  # share of the time spent on searching for solutions
+    integrality_focus: int = 1  # 1: do not exploit rounding tolerances in big-M constraints
+    threads: int = 0  # 0: use all processors
+    seed: int = 0
+
+    def apply(self, model: gp.Model) -> None:
+        """Set the parameters on a Gurobi model."""
+        model.Params.TimeLimit = self.time_limit
+        model.Params.MIPGap = self.mip_gap
+        model.Params.MIPGapAbs = self.mip_gap_abs
+        model.Params.MIPFocus = self.mip_focus
+        model.Params.Cuts = self.cuts
+        model.Params.Presolve = self.presolve
+        model.Params.Symmetry = self.symmetry
+        model.Params.Heuristics = self.heuristics
+        model.Params.IntegralityFocus = self.integrality_focus
+        model.Params.Threads = self.threads
+        model.Params.Seed = self.seed
+
+
+# Good solutions matter most on large problems, where optimality is rarely proven.
+LARGE_PROBLEM = SolverSettings(mip_focus=1, heuristics=0.3)
 
 
 @dataclass(frozen=True)
@@ -18,14 +54,22 @@ class ModelResult:
     lower_bound: float
     runtime: float  # seconds
 
+    @property
+    def gap(self) -> float:
+        """Return how far the solution can be from the optimum, as a share of its cost."""
+        return max(0.0, 1 - self.lower_bound / self.solution.cost)
+
 
 class MathematicalModel:
     """Vehicle routing model with time windows, robot capacity and battery limits."""
 
-    def __init__(self, problem: Problem):
-        """Create the variables, objective and constraints."""
+    def __init__(self, problem: Problem, big_m: float | None = None):
+        """Build the model. A value for big_m replaces the tight constants, for comparison."""
         self.problem = problem
+        self.big_m = big_m
         self.nodes = range(len(problem.locations))
+        self.has_battery_limit = math.isfinite(problem.robot.battery)
+        self._tighten_bounds()
         self.arcs = [(i, j) for i in self.nodes for j in self.nodes if self._can_follow(i, j)]
         self.model = gp.Model(problem.name)
         self._add_variables()
@@ -33,17 +77,18 @@ class MathematicalModel:
         self._add_routing_constraints()
         self._add_time_constraints()
         self._add_load_constraints()
-        self._add_battery_constraints()
+        if self.has_battery_limit:
+            self._add_battery_constraints()
 
     def solve(
-        self, time_limit: float = 300, start: Solution | None = None, verbose: bool = False
+        self,
+        settings: SolverSettings | None = None,
+        start: Solution | None = None,
+        verbose: bool = False,
     ) -> ModelResult:
         """Solve the model, optionally starting from a known solution."""
         self.model.Params.OutputFlag = int(verbose)
-        self.model.Params.TimeLimit = time_limit
-        self.model.Params.MIPGap = 0
-        self.model.Params.MIPGapAbs = 1e-4
-        self.model.Params.Seed = 0
+        (settings or SolverSettings()).apply(self.model)
         if start is not None:
             self._set_start(start)
         self.model.optimize()
@@ -56,26 +101,57 @@ class MathematicalModel:
             runtime=self.model.Runtime,
         )
 
+    def relaxation_bound(self) -> float:
+        """Return the lower bound without integer rules, before Gurobi improves the model."""
+        self.model.update()
+        relaxation = self.model.relax()
+        relaxation.Params.OutputFlag = 0
+        relaxation.Params.Presolve = 0
+        relaxation.optimize()
+        return relaxation.ObjVal
+
+    def _big_m(self, tight: float) -> float:
+        """Return the tight constant of one constraint, or the fixed value if one was given."""
+        return max(0, tight) if self.big_m is None else self.big_m
+
+    def _tighten_bounds(self) -> None:
+        """Find the smallest possible range for the time, load and battery at each location."""
+        problem, robot, depot = self.problem, self.problem.robot, self.problem.locations[0]
+        opening = depot.earliest + depot.service_time
+        self.earliest, self.latest = [depot.earliest], [depot.latest]
+        for i in problem.customers:
+            place = problem.locations[i]
+            self.earliest.append(max(place.earliest, opening + problem.travel_time(0, i)))
+            last_start = depot.latest - place.service_time - problem.travel_time(i, 0)
+            self.latest.append(min(place.latest, last_start))
+        # A robot needs enough charge to return, and has used some to get to the customer.
+        self.min_battery = [problem.energy(i, 0) for i in self.nodes]
+        self.max_battery = [robot.battery - problem.energy(0, i) for i in self.nodes]
+
     def _can_follow(self, i: int, j: int) -> bool:
         """Return False for trips from i to j that can never be part of a feasible route."""
+        if i == j:
+            return False
+        if i == 0 or j == 0:
+            return True
         a, b = self.problem.locations[i], self.problem.locations[j]
-        on_time = a.earliest + a.service_time + self.problem.travel_time(i, j) <= b.latest
-        return i != j and on_time and a.demand + b.demand <= self.problem.robot.capacity
+        arrival = self.earliest[i] + a.service_time + self.problem.travel_time(i, j)
+        charge = self.max_battery[i] - self.problem.energy(i, j)
+        return (
+            arrival <= self.latest[j] + TOLERANCE
+            and a.demand + b.demand <= self.problem.robot.capacity
+            and charge >= self.min_battery[j] - TOLERANCE
+        )
 
     def _add_variables(self) -> None:
         """Add the trips and the time, load and battery level at each location."""
-        locations, robot = self.problem.locations, self.problem.robot
-        self.x = self.model.addVars(self.arcs, vtype=GRB.BINARY, name="x")
-        self.start = self.model.addVars(
-            self.nodes,
-            lb=[c.earliest for c in locations],
-            ub=[c.latest for c in locations],
-            name="start",
-        )
-        self.load = self.model.addVars(
-            self.nodes, lb=[c.demand for c in locations], ub=robot.capacity, name="load"
-        )
-        self.battery = self.model.addVars(self.nodes, ub=robot.battery, name="battery")
+        demand = [place.demand for place in self.problem.locations]
+        add = self.model.addVars
+        self.x = add(self.arcs, vtype=GRB.BINARY, name="x")
+        self.start = add(self.nodes, lb=self.earliest, ub=self.latest, name="start")
+        self.load = add(self.nodes, lb=demand, ub=self.problem.robot.capacity, name="load")
+        if self.has_battery_limit:
+            self.battery = add(self.nodes, lb=self.min_battery, ub=self.max_battery, name="battery")
 
     def _set_objective(self) -> None:
         """Minimise the total distance plus the fixed cost of the robots."""
@@ -90,14 +166,11 @@ class MathematicalModel:
         self.model.addConstr(self.x.sum(0, "*") >= self.problem.min_robots, name="min_robots")
 
     def _add_time_constraints(self) -> None:
-        """Allow time for service and driving, and return before the depot closes."""
+        """Start service at j only after serving i and driving to j."""
         for i, j in self.arcs:
-            a, b = self.problem.locations[i], self.problem.locations[j]
-            duration = a.service_time + self.problem.travel_time(i, j)
-            if j == 0:
-                self.model.addConstr(self.start[i] + duration * self.x[i, 0] <= b.latest)
-            else:
-                big_m = max(0, a.latest + duration - b.earliest)
+            if j != 0:
+                duration = self.problem.locations[i].service_time + self.problem.travel_time(i, j)
+                big_m = self._big_m(self.latest[i] + duration - self.earliest[j])
                 self.model.addConstr(
                     self.start[j] >= self.start[i] + duration - big_m * (1 - self.x[i, j])
                 )
@@ -108,19 +181,18 @@ class MathematicalModel:
         for i, j in self.arcs:
             if j != 0:
                 demand = self.problem.locations[i].demand
+                # The load after serving i can be 0, so no value below the capacity is valid.
+                big_m = self._big_m(capacity)
                 self.model.addConstr(
-                    self.load[j] <= self.load[i] - demand + capacity * (1 - self.x[i, j])
+                    self.load[j] <= self.load[i] - demand + big_m * (1 - self.x[i, j])
                 )
 
     def _add_battery_constraints(self) -> None:
-        """Reduce the battery level with each trip and keep enough charge to return."""
-        capacity = self.problem.robot.battery
+        """Reduce the battery level by the energy used on each trip."""
         for i, j in self.arcs:
-            energy = self.problem.energy(i, j)
-            if j == 0:
-                self.model.addConstr(self.battery[i] >= energy * self.x[i, 0])
-            else:
-                big_m = capacity + energy
+            if j != 0:
+                energy = self.problem.energy(i, j)
+                big_m = self._big_m(self.max_battery[j] - self.min_battery[i] + energy)
                 self.model.addConstr(
                     self.battery[j] <= self.battery[i] - energy + big_m * (1 - self.x[i, j])
                 )

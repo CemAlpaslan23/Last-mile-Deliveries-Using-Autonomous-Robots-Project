@@ -1,8 +1,11 @@
+import math
+from dataclasses import replace
+
 import pytest
 from helpers import best_cost, make_problem, random_problem
 
 from robot_delivery import data
-from robot_delivery.milp import MathematicalModel
+from robot_delivery.milp import LARGE_PROBLEM, MathematicalModel
 from robot_delivery.problem import Location
 from robot_delivery.savings import SavingsHeuristic, two_opt
 from robot_delivery.solution import Solution
@@ -15,6 +18,27 @@ def test_mathematical_model_finds_the_optimum(seed):
     result = MathematicalModel(problem).solve()
     result.solution.check()
     assert result.proven_optimal
+    assert result.solution.cost == pytest.approx(best_cost(problem), abs=1e-3)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_tight_big_m_is_stronger_and_keeps_the_optimum(seed):
+    """Check that tight constants give the same optimum and a lower bound at least as good."""
+    problem = random_problem(seed)
+    tight, loose = MathematicalModel(problem), MathematicalModel(problem, big_m=10_000)
+    assert tight.relaxation_bound() >= loose.relaxation_bound() - 1e-6
+    costs = [model.solve().solution.cost for model in (tight, loose)]
+    assert costs[0] == pytest.approx(costs[1], abs=1e-3)
+
+
+def test_solver_settings_start_and_no_battery_limit():
+    """Check the large-problem settings on a problem without a battery limit."""
+    limited = random_problem(1)
+    problem = replace(limited, robot=replace(limited.robot, battery=math.inf, consumption=0))
+    start = SavingsHeuristic(problem).solve()
+    result = MathematicalModel(problem).solve(LARGE_PROBLEM, start=start)
+    result.solution.check()
+    assert result.gap == pytest.approx(0, abs=1e-6)
     assert result.solution.cost == pytest.approx(best_cost(problem), abs=1e-3)
 
 
@@ -57,7 +81,7 @@ def test_campus_heuristic_matches_the_model():
     """Check the campus results that are reported in the README."""
     problem = data.load_campus()
     heuristic = two_opt(SavingsHeuristic(problem).solve())
-    result = MathematicalModel(problem).solve(time_limit=120)
+    result = MathematicalModel(problem).solve()
     result.solution.check()
     assert result.proven_optimal
     assert len(heuristic.routes) == len(result.solution.routes) == problem.min_robots == 5
