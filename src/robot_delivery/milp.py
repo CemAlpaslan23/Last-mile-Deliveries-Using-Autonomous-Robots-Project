@@ -72,6 +72,7 @@ class MathematicalModel:
         self._tighten_bounds()
         self.arcs = [(i, j) for i in self.nodes for j in self.nodes if self._can_follow(i, j)]
         self.model = gp.Model(problem.name)
+        self.model.Params.OutputFlag = 0
         self._add_variables()
         self._set_objective()
         self._add_routing_constraints()
@@ -127,6 +128,7 @@ class MathematicalModel:
         # A robot needs enough charge to return, and has used some to get to the customer.
         self.min_battery = [problem.energy(i, 0) for i in self.nodes]
         self.max_battery = [robot.battery - problem.energy(0, i) for i in self.nodes]
+        self.min_battery[0] = robot.battery  # Constraint 11: robots leave with a full battery
 
     def _can_follow(self, i: int, j: int) -> bool:
         """Return False for trips from i to j that can never be part of a feasible route."""
@@ -144,25 +146,33 @@ class MathematicalModel:
         )
 
     def _add_variables(self) -> None:
-        """Add the trips and the time, load and battery level at each location."""
+        """Add the trips and the time, load and battery at each location."""
         demand = [place.demand for place in self.problem.locations]
         add = self.model.addVars
+        # Constraint 13: x is binary
         self.x = add(self.arcs, vtype=GRB.BINARY, name="x")
+        # Constraints 5 and 14: service starts within the (tightened) time window
         self.start = add(self.nodes, lb=self.earliest, ub=self.latest, name="start")
+        # Constraints 7, 8 and 15: the load covers the demand and fits in the robot
         self.load = add(self.nodes, lb=demand, ub=self.problem.robot.capacity, name="load")
         if self.has_battery_limit:
+            # Constraints 11, 12 and 16: start full and keep enough charge to return
             self.battery = add(self.nodes, lb=self.min_battery, ub=self.max_battery, name="battery")
 
     def _set_objective(self) -> None:
         """Minimise the total distance plus the fixed cost of the robots."""
+        # Objective (1)
         distance = gp.quicksum(self.problem.distance[i][j] * self.x[i, j] for i, j in self.arcs)
         self.model.setObjective(distance + self.problem.robot.cost * self.x.sum(0, "*"))
 
     def _add_routing_constraints(self) -> None:
-        """Visit every customer once and use enough robots to carry the total demand."""
+        """Visit every customer once and use enough robots for the total demand."""
         customers = self.problem.customers
+        # Constraint 2: leave every customer once
         self.model.addConstrs((self.x.sum(i, "*") == 1 for i in customers), name="leave")
+        # Constraint 3: arrive at every customer once
         self.model.addConstrs((self.x.sum("*", j) == 1 for j in customers), name="arrive")
+        # Constraint 9: minimum number of robots, raised from 1 to what the demand needs
         self.model.addConstr(self.x.sum(0, "*") >= self.problem.min_robots, name="min_robots")
 
     def _add_time_constraints(self) -> None:
@@ -171,6 +181,7 @@ class MathematicalModel:
             if j != 0:
                 duration = self.problem.locations[i].service_time + self.problem.travel_time(i, j)
                 big_m = self._big_m(self.latest[i] + duration - self.earliest[j])
+                # Constraint 4: service times along a route, with a tight big-M
                 self.model.addConstr(
                     self.start[j] >= self.start[i] + duration - big_m * (1 - self.x[i, j])
                 )
@@ -183,6 +194,7 @@ class MathematicalModel:
                 demand = self.problem.locations[i].demand
                 # The load after serving i can be 0, so no value below the capacity is valid.
                 big_m = self._big_m(capacity)
+                # Constraint 6: load along a route, with a tight big-M
                 self.model.addConstr(
                     self.load[j] <= self.load[i] - demand + big_m * (1 - self.x[i, j])
                 )
@@ -193,6 +205,7 @@ class MathematicalModel:
             if j != 0:
                 energy = self.problem.energy(i, j)
                 big_m = self._big_m(self.max_battery[j] - self.min_battery[i] + energy)
+                # Constraint 10: battery level along a route, with a tight big-M
                 self.model.addConstr(
                     self.battery[j] <= self.battery[i] - energy + big_m * (1 - self.x[i, j])
                 )
