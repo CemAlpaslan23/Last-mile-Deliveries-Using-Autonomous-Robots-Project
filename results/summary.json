@@ -1,0 +1,153 @@
+{
+  "campus": {
+    "Savings heuristic": {
+      "robots": 5,
+      "distance": 4.2473,
+      "cost": 13764.2473,
+      "routes": [
+        [
+          1,
+          6,
+          14
+        ],
+        [
+          2,
+          10,
+          12
+        ],
+        [
+          5
+        ],
+        [
+          7,
+          13,
+          15,
+          8
+        ],
+        [
+          9,
+          11,
+          4,
+          3
+        ]
+      ]
+    },
+    "Savings heuristic + 2-opt": {
+      "robots": 5,
+      "distance": 4.2251,
+      "cost": 13764.2251,
+      "routes": [
+        [
+          1,
+          14,
+          6
+        ],
+        [
+          2,
+          10,
+          12
+        ],
+        [
+          5
+        ],
+        [
+          7,
+          13,
+          15,
+          8
+        ],
+        [
+          11,
+          9,
+          4,
+          3
+        ]
+      ]
+    },
+    "Mathematical model": {
+      "robots": 5,
+      "distance": 4.2251,
+      "cost": 13764.2251,
+      "routes": [
+        [
+          1,
+          14,
+          6
+        ],
+        [
+          5
+        ],
+        [
+          8,
+          15,
+          13,
+          7
+        ],
+        [
+          11,
+          9,
+          4,
+          3
+        ],
+        [
+          12,
+          10,
+          2
+        ]
+      ],
+      "proven_optimal": true
+    }
+  },
+  "benchmark": {
+    "c101_21": {
+      "robots": 14,
+      "distance_savings": 1164.61,
+      "distance_with_2opt": 1164.61
+    },
+    "c109_21": {
+      "robots": 12,
+      "distance_savings": 1092.78,
+      "distance_with_2opt": 1076.11
+    },
+    "c201_21": {
+      "robots": 11,
+      "distance_savings": 1059.81,
+      "distance_with_2opt": 1059.81
+    },
+    "c208_21": {
+      "robots": 10,
+      "distance_savings": 1034.93,
+      "distance_with_2opt": 974.06
+    },
+    "r101_21": {
+      "robots": 28,
+      "distance_savings": 1848.77,
+      "distance_with_2opt": 1848.77
+    },
+    "r112_21": {
+      "robots": 11,
+      "distance_savings": 1026.25,
+      "distance_with_2opt": 1013.09
+    },
+    "r201_21": {
+      "robots": 17,
+      "distance_savings": 1400.27,
+      "distance_with_2opt": 1398.78
+    },
+    "r211_21": {
+      "robots": 8,
+      "distance_savings": 924.8,
+      "distance_with_2opt": 909.21
+    },
+    "rc101_21": {
+      "robots": 25,
+      "distance_savings": 2140.09,
+      "distance_with_2opt": 2139.96
+    },
+    "rc108_21": {
+      "robots": 11,
+      "distance_savings": 1170.1,
+      "distance_with_2opt": 1151.36
+    }
+  }
+}
