@@ -22,6 +22,8 @@ where 0 is the depot and $d_(i j)$ the distance from $i$ to $j$.
 
 Tours are never turned around when they are joined, because the direction matters for time windows.
 
+This is the parallel version of the method: all tours exist from the start and any two of them can be joined if the result is feasible. The project report describes the sequential version, which builds one tour at a time and starts a new one when no customer can be added.
+
 = Feasibility check
 
 The original method only looks at the capacity. Here, a joined tour $0 -> i_1 -> dots -> i_k -> 0$ has to pass three checks:
@@ -61,7 +63,7 @@ The original method only looks at the capacity. Here, a joined tour $0 -> i_1 ->
   caption: [Robots and distances of the heuristic and the model on the benchmark.],
 )
 
-#figure(image("../results/benchmark.png", width: 60%), caption: [Heuristic, model and lower bound for each instance.])
+#figure(image("../results/benchmark.png", width: 50%), caption: [Heuristic, model and lower bound for each instance.])
 
 The heuristic plans use 158 robots in total and the plans of the model 121. Their distance is 11% longer on average. The difference is largest when time windows are short compared with the working day: 28 robots and not 16 for r101, 25 and not 16 for rc101, 17 and not 11 for r201. The heuristic joins tours by distance only and never undoes a join. An early join can therefore block better combinations, and with short time windows few alternatives are left. For c208 and rc108, both methods use the same number of robots and the distances differ by 3% or less.
 
