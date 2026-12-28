@@ -4,7 +4,7 @@ This project plans routes for small delivery robots on the Sabancı University c
 
 The problem is solved in two ways:
 
-- **Mathematical model:** a mixed-integer linear programme, solved with Gurobi
+- **Mathematical model:** a mixed-integer linear program, solved with Gurobi
 - **Savings heuristic:** the Clarke-Wright method with checks for capacity, battery and time windows, followed by 2-opt improvement
 
 Two documents explain the details:
