@@ -75,7 +75,7 @@ def main() -> None:
         print(f"{'Instance':12}{'Heuristic':>10}{'Model':>10}{'Bound':>10}{'Gap':>8}{'Time':>8}")
         for row in result["instances"]:
             print(
-                f"{row['instance']:12}{row['heuristic_distance']:10.2f}{row['model_distance']:10.2f}"
+                f"{row['instance']:12}{row['heuristic_cost']:10.2f}{row['model_cost']:10.2f}"
                 f"{row['lower_bound']:10.2f}{row['gap']:8.1%}{row['seconds']:8.1f} s"
             )
         return

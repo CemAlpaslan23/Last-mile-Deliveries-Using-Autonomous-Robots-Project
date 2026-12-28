@@ -100,24 +100,24 @@
   },
   "benchmark": {
     "c101_21": {
-      "robots": 14,
-      "distance_savings": 1164.61,
-      "distance_with_2opt": 1164.61
+      "robots": 15,
+      "distance_savings": 1274.17,
+      "distance_with_2opt": 1274.17
     },
     "c109_21": {
-      "robots": 12,
-      "distance_savings": 1092.78,
-      "distance_with_2opt": 1076.11
+      "robots": 14,
+      "distance_savings": 1192.57,
+      "distance_with_2opt": 1181.29
     },
     "c201_21": {
-      "robots": 11,
-      "distance_savings": 1059.81,
-      "distance_with_2opt": 1059.81
+      "robots": 12,
+      "distance_savings": 1210.45,
+      "distance_with_2opt": 1210.45
     },
     "c208_21": {
-      "robots": 10,
-      "distance_savings": 1034.93,
-      "distance_with_2opt": 974.06
+      "robots": 11,
+      "distance_savings": 1177.74,
+      "distance_with_2opt": 1145.34
     },
     "r101_21": {
       "robots": 28,
@@ -126,8 +126,8 @@
     },
     "r112_21": {
       "robots": 11,
-      "distance_savings": 1026.25,
-      "distance_with_2opt": 1013.09
+      "distance_savings": 1040.98,
+      "distance_with_2opt": 1029.82
     },
     "r201_21": {
       "robots": 17,
@@ -135,19 +135,19 @@
       "distance_with_2opt": 1398.78
     },
     "r211_21": {
-      "robots": 8,
-      "distance_savings": 924.8,
-      "distance_with_2opt": 909.21
+      "robots": 12,
+      "distance_savings": 1070.27,
+      "distance_with_2opt": 1043.14
     },
     "rc101_21": {
       "robots": 25,
-      "distance_savings": 2140.09,
-      "distance_with_2opt": 2139.96
+      "distance_savings": 2141.98,
+      "distance_with_2opt": 2135.48
     },
     "rc108_21": {
-      "robots": 11,
-      "distance_savings": 1170.1,
-      "distance_with_2opt": 1151.36
+      "robots": 13,
+      "distance_savings": 1372.04,
+      "distance_with_2opt": 1353.81
     }
   }
 }
