@@ -1,4 +1,4 @@
-"""Build the PDF. Run with: uv run --group docs python docs/build.py"""
+"""Build the PDFs. Run with: uv run --group docs python docs/build.py"""
 
 from pathlib import Path
 
@@ -6,4 +6,5 @@ import typst
 
 DOCS = Path(__file__).parent
 
-typst.compile(DOCS / "methods.typ", output=DOCS / "methods.pdf", root=DOCS.parent)
+for name in ("mathematical_model", "savings_heuristic"):
+    typst.compile(DOCS / f"{name}.typ", output=DOCS / f"{name}.pdf", root=DOCS.parent)
