@@ -1,6 +1,6 @@
 # Last-Mile Deliveries Using Autonomous Robots
 
-This project plans routes for small delivery robots on the Sabancı University campus. Each robot has a limited load and battery, and every customer has a time window. The goal is to use as few robots as possible and then to drive the shortest distance.
+This project plans routes for small delivery robots on the Sabancı University campus. There are 5 robots for 15 customers. Each robot has a limited load and battery, and every customer has a time window. The goal is to use as few robots as possible and then to drive the shortest distance.
 
 The problem is solved in two ways:
 
@@ -26,30 +26,38 @@ The objective is the distance plus a fixed cost of 2,752 per robot. The model pr
 
 ![Routes on the campus map](results/campus_routes.png)
 
-The battery is not the limiting factor here. The longest route is 1.22 km and a full battery lasts for 2.4 km. The load is: the total demand is 41 and a robot carries 10, so at least 5 robots are needed.
+The battery is not the limiting factor here. The longest route is 1.22 km and a full battery lasts for 2.4 km. The load is: the total demand is 41 and a robot carries 10, so all 5 robots are needed.
 
 ### Benchmark: 100 customers
 
-Both methods were also tested on 10 larger instances, with the same model, constraints and objective as on the campus. The model started from the heuristic solution and had 5 minutes per instance. The gap shows by how much the objective could still be improved, at most.
+Both methods were also tested on 10 larger instances, with the same model, constraints and objective as on the campus. The model started from the heuristic solution and had 30 minutes per instance. The gap shows by how much the objective could still be improved, at most.
 
-| Instance | Heuristic: robots | Heuristic: distance | Model: robots | Model: distance | Model: objective | Lower bound | Gap |
-|---|---|---|---|---|---|---|---|
-| c101_21 | 15 | 1,274.2 | 12 | 1,164.3 | 34,188 | 34,188 | optimal |
-| c109_21 | 14 | 1,181.3 | 12 | 1,091.8 | 34,116 | 28,262 | 17.2% |
-| c201_21 | 12 | 1,210.5 | 11 | 1,104.7 | 31,377 | 28,499 | 9.2% |
-| c208_21 | 11 | 1,145.3 | 11 | 1,111.5 | 31,384 | 28,293 | 9.8% |
-| r101_21 | 28 | 1,848.8 | 16 | 1,649.8 | 45,682 | 45,682 | optimal |
-| r112_21 | 11 | 1,029.8 | 10 | 950.7 | 28,471 | 22,734 | 20.1% |
-| r201_21 | 17 | 1,398.8 | 11 | 1,186.6 | 31,459 | 23,098 | 26.6% |
-| r211_21 | 12 | 1,043.1 | 9 | 904.8 | 25,673 | 22,761 | 11.3% |
-| rc101_21 | 25 | 2,135.5 | 16 | 1,719.7 | 45,752 | 32,376 | 29.2% |
-| rc108_21 | 13 | 1,353.8 | 13 | 1,333.7 | 37,110 | 25,534 | 31.2% |
+| Instance | Robots available | Heuristic: robots | Heuristic: distance | Model: robots | Model: distance | Model: objective | Lower bound | Gap |
+|---|---|---|---|---|---|---|---|---|
+| c101_21 | 15 | 15 | 1,274.2 | 12 | 1,164.3 | 34,188 | 34,188 | optimal |
+| c109_21 | 14 | 14 | 1,181.3 | 11 | 1,098.4 | 31,370 | 28,293 | 9.8% |
+| c201_21 | 6 | 6 | 775.0 | 6 | 720.0 | 17,232 | 11,729 | 31.9% |
+| c208_21 | 6 | 6 | 736.2 | 5 | 710.4 | 14,470 | 8,840 | 38.9% |
+| r101_21 | 28 | 28 | 1,848.8 | 16 | 1,649.8 | 45,682 | 45,682 | optimal |
+| r112_21 | 11 | 11 | 1,029.8 | 10 | 957.3 | 28,477 | 22,735 | 20.2% |
+| r201_21 | 17 | 17 | 1,391.1 | 9 | 1,142.3 | 25,910 | 6,654 | 74.3% |
+| r211_21 | 8 | 8 | 892.1 | 7 | 854.7 | 20,119 | 6,174 | 69.3% |
+| rc101_21 | 25 | 25 | 2,135.5 | 16 | 1,718.5 | 45,751 | 34,691 | 24.2% |
+| rc108_21 | 13 | 13 | 1,353.8 | 13 | 1,324.3 | 37,100 | 25,539 | 31.2% |
 
 ![Heuristic, model and lower bound on the benchmark](results/benchmark.png)
 
-- The heuristic needs 158 robots in total and the model 121. The heuristic plans are also 11% longer on average. The difference is largest when time windows are short compared with the working day.
-- The model proves optimality for two instances within 5 seconds. For the others, gaps of 9% to 31% remain after 5 minutes.
-- Robots have a capacity of 200 and one battery charge for a distance of 120. There are no charging stations. I chose 120 because the farthest customer needs 117.05 to get there and back, so every customer can be served and all instances are feasible.
+- The heuristic needs 143 robots in total and the model 105. The heuristic plans are also 10% longer on average. The difference is largest when time windows are short compared with the working day.
+- The model proves optimality for two instances within 10 seconds. For the others, gaps of 10% to 74% remain after 30 minutes. The gaps are largest for r201 and r211: one robot can carry a large load there, so the lower bound assumes far fewer robots than the time windows allow.
+- I chose the robots for each instance, because the original vehicles depend on charging stations, which this project does not have:
+
+| Instances | Capacity | Battery range |
+|---|---|---|
+| c101, c109, r101, r112, rc101, rc108 | 200 | 120 |
+| c201, c208 | 700 | 150 |
+| r201, r211 | 1,000 | 150 |
+
+The farthest customer needs 117.05 to get there and back, so every customer can be served. The instances with a long working day have larger robots. The number of robots available is the number that the heuristic needs, so every instance has a feasible plan. These values are set by hand in `src/robot_delivery/data.py`.
 
 ## Setup
 
@@ -62,7 +70,7 @@ uv run python -m robot_delivery
 Other commands:
 
 ```bash
-uv run python -m robot_delivery --large-model   # model on the benchmark, about 15 minutes
+uv run python -m robot_delivery --large-model   # model on the benchmark, about 1.5 hours
 uv run pytest                                   # tests
 uv run --group docs python docs/build.py        # rebuild the PDFs
 ```
@@ -99,14 +107,14 @@ This started as an ENS 491/492 graduation project at Sabancı University (2023),
 - The code of the model added driving times in hours to time windows in minutes. It also left out the battery check for the way back to the depot, which is part of the model in the project report.
 - After two hours, the old model still had an optimality gap of 80%. A lower bound on the number of robots now allows a proof of optimality within seconds. Every big-M constraint also has its own tight constant now, where the old code used 10,000,000,000 for all time constraints.
 
-The mathematical model itself is the one from the project. The added solver improvements are listed in the PDF, together with one new rule: robots must return before the depot closes.
+The mathematical model itself is the one from the project. The added solver improvements are listed in the PDF, together with two new rules: robots must return before the depot closes, and the number of robots is limited. The PDF also corrects one detail: constraint 12 holds for the customers only, not for the depot.
 
 ## Limitations
 
 - Distances are straight lines. Real campus paths are longer.
 - Speed and battery use are constant and do not depend on slopes, load or weather.
 - Each robot makes one trip and does not recharge.
-- The battery range of the benchmark robots is an assumption and not part of the original data.
+- The number, capacity and battery range of the benchmark robots are assumptions and not part of the instance files used here.
 - For 8 of the 10 benchmark instances, the best possible plan is not known.
 - The heuristic is weak when time windows are short.
 
