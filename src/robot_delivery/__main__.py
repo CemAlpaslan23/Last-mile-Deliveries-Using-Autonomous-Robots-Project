@@ -2,7 +2,6 @@
 
 import argparse
 import json
-from pathlib import Path
 
 from robot_delivery import data
 from robot_delivery.benchmark import solve_with_heuristic, solve_with_model
@@ -11,7 +10,7 @@ from robot_delivery.plots import plot_benchmark, plot_campus
 from robot_delivery.savings import SavingsHeuristic, two_opt
 from robot_delivery.solution import Solution
 
-RESULTS = Path("results")
+RESULTS = data.ROOT / "results"
 
 
 def describe(solution: Solution) -> dict:
@@ -65,13 +64,13 @@ def main() -> None:
         help="solve the benchmark with the mathematical model (needs a full Gurobi licence)",
     )
     parser.add_argument(
-        "--time-limit", type=float, default=300, help="seconds per instance for --large-model"
+        "--time-limit", type=float, default=1800, help="seconds per instance for --large-model"
     )
     args = parser.parse_args()
     if args.large_model:
         result = solve_with_model(args.time_limit)
         save("benchmark_model.json", result)
-        plot_benchmark(result["instances"], RESULTS / "benchmark.png")
+        plot_benchmark(result["instances"], args.time_limit, RESULTS / "benchmark.png")
         print(f"{'Instance':12}{'Heuristic':>10}{'Model':>10}{'Bound':>10}{'Gap':>8}{'Time':>8}")
         for row in result["instances"]:
             print(

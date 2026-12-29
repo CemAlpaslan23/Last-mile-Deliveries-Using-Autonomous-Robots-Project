@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from helpers import make_problem
 
@@ -43,6 +45,15 @@ def test_check_finds_missing_and_repeated_customers():
     for routes in (((1,),), ((1, 2), (1,))):
         with pytest.raises(ValueError, match="exactly once"):
             Solution(problem, routes).check()
+
+
+def test_check_finds_too_many_robots():
+    """Check a plan with more routes than robots."""
+    customers = Location(1, 1, 0, 1, 0, 99, 0), Location(2, 2, 0, 1, 0, 99, 0)
+    problem = replace(make_problem(*customers), max_robots=1)
+    Solution(problem, ((1, 2),)).check()
+    with pytest.raises(ValueError, match="only 1"):
+        Solution(problem, ((1,), (2,))).check()
 
 
 def test_cost_adds_distance_and_robots():

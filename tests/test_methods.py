@@ -2,7 +2,7 @@ import math
 from dataclasses import replace
 
 import pytest
-from helpers import best_cost, make_problem, random_problem
+from helpers import ROBOT, best_cost, make_problem, random_problem
 
 from robot_delivery import data
 from robot_delivery.milp import LARGE_PROBLEM, MathematicalModel
@@ -58,6 +58,61 @@ def test_heuristic_rejects_a_customer_that_nobody_can_serve():
         SavingsHeuristic(problem).solve()
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "joined"),
+    [
+        (Location(1, 10, 0, 5, 0, 99, 0), Location(2, 11, 0, 5, 0, 99, 0), True),
+        (Location(1, 10, 0, 6, 0, 99, 0), Location(2, 11, 0, 5, 0, 99, 0), False),  # capacity
+        (Location(1, 25, 0, 1, 0, 99, 0), Location(2, 0, 25, 1, 0, 99, 0), False),  # battery
+        (Location(1, 10, 0, 1, 0, 11, 5), Location(2, 11, 0, 1, 0, 12, 5), False),  # time window
+    ],
+    ids=["feasible", "capacity", "battery", "time window"],
+)
+def test_savings_joins_routes_only_when_every_limit_allows_it(first, second, joined):
+    """Check that each limit on its own keeps two customers in separate routes."""
+    solution = SavingsHeuristic(make_problem(first, second)).solve()
+    assert len(solution.routes) == (1 if joined else 2)
+
+
+def test_both_methods_respect_the_number_of_robots():
+    """Check two customers that need two robots when there are two and when there is one."""
+    customers = Location(1, 10, 0, 6, 0, 99, 0), Location(2, 11, 0, 5, 0, 99, 0)
+    enough = replace(make_problem(*customers), max_robots=2)
+    assert len(SavingsHeuristic(enough).solve().routes) == 2
+    assert len(MathematicalModel(enough).solve().solution.routes) == 2
+    too_few = replace(enough, max_robots=1)
+    with pytest.raises(ValueError, match="needs 2 robots, but only 1"):
+        SavingsHeuristic(too_few).solve()
+    with pytest.raises(RuntimeError, match="no solution"):
+        MathematicalModel(too_few).solve()
+
+
+def test_model_uses_the_robot_limit_when_more_robots_are_cheaper():
+    """Check the limit on robots that cost nothing, where two short routes would be better."""
+    free = replace(ROBOT, cost=0)
+    # One robot has to drive from right to left and back again to be on time.
+    right, left = Location(1, 9, 0, 1, 9, 11, 0), Location(2, -9, 0, 1, 27, 31, 0)
+    problem = make_problem(right, left, Location(3, 9, 0, 1, 45, 50, 0), robot=free)
+    unlimited = MathematicalModel(problem).solve().solution
+    limited = MathematicalModel(replace(problem, max_robots=1)).solve().solution
+    limited.check()
+    assert len(limited.routes) == 1 < len(unlimited.routes)
+
+
+def test_fractional_demand_does_not_add_a_robot():
+    """Check that 0.1 + 0.1 + 0.1 fits in a robot with a capacity of 0.3."""
+    customers = [Location(i, i, 0, 0.1, 0, 199, 0) for i in (1, 2, 3)]
+    problem = make_problem(*customers, robot=replace(ROBOT, capacity=0.3))
+    assert problem.min_robots == 1
+    assert len(MathematicalModel(problem).solve().solution.routes) == 1
+
+
+def test_data_is_found_from_any_folder():
+    """Check that the paths do not depend on the current folder."""
+    assert data.DATA.is_absolute()
+    assert [path.stem for path in data.benchmark_files()] == sorted(data.BENCHMARK_FLEETS)
+
+
 def test_two_opt_removes_a_crossing():
     """Check that a route that crosses itself gets shorter."""
     square = [(0, 5), (5, 5), (5, 0)]
@@ -84,7 +139,8 @@ def test_campus_heuristic_matches_the_model():
     result = MathematicalModel(problem).solve()
     result.solution.check()
     assert result.proven_optimal
-    assert len(heuristic.routes) == len(result.solution.routes) == problem.min_robots == 5
+    assert len(heuristic.routes) == len(result.solution.routes) == 5
+    assert problem.min_robots == problem.max_robots == 5
     assert heuristic.distance == pytest.approx(result.solution.distance, abs=1e-3)
 
 

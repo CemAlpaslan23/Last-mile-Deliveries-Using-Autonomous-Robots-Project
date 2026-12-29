@@ -25,7 +25,7 @@ def plot_campus(solutions: dict[str, Solution], path: Path) -> None:
     plt.close(fig)
 
 
-def plot_benchmark(rows: list[dict], path: Path) -> None:
+def plot_benchmark(rows: list[dict], time_limit: float, path: Path) -> None:
     """Compare the heuristic, the model and the lower bound on each benchmark instance."""
     fig, ax = plt.subplots(figsize=(9, 5))
     for y, row in enumerate(rows):
@@ -33,7 +33,7 @@ def plot_benchmark(rows: list[dict], path: Path) -> None:
     for order, (key, label, color, marker) in enumerate(
         (
             ("lower_bound", "Lower bound", "#666666", "|"),
-            ("model_cost", "Mathematical model (5 min)", COLORS[0], "o"),
+            ("model_cost", f"Mathematical model ({time_limit / 60:g} min)", COLORS[0], "o"),
             ("heuristic_cost", "Savings heuristic + 2-opt", COLORS[1], "D"),
         )
     ):

@@ -141,7 +141,7 @@ class MathematicalModel:
         charge = self.max_battery[i] - self.problem.energy(i, j)
         return (
             arrival <= self.latest[j] + TOLERANCE
-            and a.demand + b.demand <= self.problem.robot.capacity
+            and a.demand + b.demand <= self.problem.robot.capacity + TOLERANCE
             and charge >= self.min_battery[j] - TOLERANCE
         )
 
@@ -174,6 +174,9 @@ class MathematicalModel:
         self.model.addConstrs((self.x.sum("*", j) == 1 for j in customers), name="arrive")
         # Constraint 9: minimum number of robots, raised from 1 to what the demand needs
         self.model.addConstr(self.x.sum(0, "*") >= self.problem.min_robots, name="min_robots")
+        # Fleet size: no more robots than there are
+        if self.problem.max_robots is not None:
+            self.model.addConstr(self.x.sum(0, "*") <= self.problem.max_robots, name="max_robots")
 
     def _add_time_constraints(self) -> None:
         """Start service at j only after serving i and driving to j."""

@@ -24,7 +24,9 @@ class SavingsHeuristic:
             if joins_ends and find_violation(self.problem, first + second) is None:
                 for customer in first + second:
                     route_of[customer] = first + second
-        return Solution(self.problem, tuple(dict.fromkeys(route_of.values())))
+        solution = Solution(self.problem, tuple(dict.fromkeys(route_of.values())))
+        solution.check()  # raises an error if there are not enough robots
+        return solution
 
     def _pairs_by_saving(self) -> list[tuple[int, int]]:
         """Return all customer pairs, sorted by the distance saved by visiting j right after i."""

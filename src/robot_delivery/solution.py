@@ -54,10 +54,13 @@ class Solution:
         return self.distance + self.problem.robot.cost * len(self.routes)
 
     def check(self) -> None:
-        """Raise an error if a customer is missed or repeated, or a route breaks a rule."""
+        """Raise an error if a customer is missed or repeated, or a rule is broken."""
         visited = sorted(customer for route in self.routes for customer in route)
         if visited != list(self.problem.customers):
             raise ValueError("Every customer must be visited exactly once.")
+        limit = self.problem.max_robots
+        if limit is not None and len(self.routes) > limit:
+            raise ValueError(f"The plan needs {len(self.routes)} robots, but only {limit} exist.")
         for route in self.routes:
             if violation := find_violation(self.problem, route):
                 raise ValueError(f"Route {route} breaks the {violation} limit.")
