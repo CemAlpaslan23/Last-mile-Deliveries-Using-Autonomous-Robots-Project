@@ -75,11 +75,6 @@
           6
         ],
         [
-          2,
-          10,
-          12
-        ],
-        [
           5
         ],
         [
@@ -93,6 +88,11 @@
           9,
           4,
           3
+        ],
+        [
+          12,
+          10,
+          2
         ]
       ],
       "proven_optimal": true
@@ -110,14 +110,14 @@
       "distance_with_2opt": 1181.29
     },
     "c201_21": {
-      "robots": 12,
-      "distance_savings": 1210.45,
-      "distance_with_2opt": 1210.45
+      "robots": 6,
+      "distance_savings": 775.03,
+      "distance_with_2opt": 775.03
     },
     "c208_21": {
-      "robots": 11,
-      "distance_savings": 1177.74,
-      "distance_with_2opt": 1145.34
+      "robots": 6,
+      "distance_savings": 762.99,
+      "distance_with_2opt": 736.24
     },
     "r101_21": {
       "robots": 28,
@@ -131,13 +131,13 @@
     },
     "r201_21": {
       "robots": 17,
-      "distance_savings": 1400.27,
-      "distance_with_2opt": 1398.78
+      "distance_savings": 1392.61,
+      "distance_with_2opt": 1391.12
     },
     "r211_21": {
-      "robots": 12,
-      "distance_savings": 1070.27,
-      "distance_with_2opt": 1043.14
+      "robots": 8,
+      "distance_savings": 910.31,
+      "distance_with_2opt": 892.14
     },
     "rc101_21": {
       "robots": 25,
