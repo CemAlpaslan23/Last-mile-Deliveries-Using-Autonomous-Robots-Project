@@ -38,6 +38,7 @@ class Problem:
     locations: tuple[Location, ...]
     robot: Robot
     distance_function: Callable[[Location, Location], float]
+    max_robots: int | None = None  # None: no limit
 
     @property
     def customers(self) -> range:
@@ -60,7 +61,9 @@ class Problem:
     @property
     def min_robots(self) -> int:
         """Return the smallest number of robots that can carry the total demand."""
-        return math.ceil(sum(c.demand for c in self.locations) / self.robot.capacity)
+        # The small margin keeps rounding errors in the sum from adding a robot.
+        total = sum(c.demand for c in self.locations)
+        return math.ceil(total / self.robot.capacity - 1e-6)
 
 
 def haversine(a: Location, b: Location) -> float:

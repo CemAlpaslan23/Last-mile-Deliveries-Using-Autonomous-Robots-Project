@@ -40,6 +40,9 @@ def _solve_one(path: Path, settings: SolverSettings) -> dict:
     result.solution.check()
     return {
         "instance": problem.name,
+        "max_robots": problem.max_robots,
+        "capacity": problem.robot.capacity,
+        "battery": problem.robot.battery,
         "heuristic_robots": len(heuristic.routes),
         "heuristic_distance": round(heuristic.distance, 2),
         "model_robots": len(result.solution.routes),
@@ -54,6 +57,7 @@ def _solve_one(path: Path, settings: SolverSettings) -> dict:
         "relaxation_loose_big_m": round(
             MathematicalModel(problem, big_m=LOOSE_BIG_M).relaxation_bound(), 2
         ),
+        "model_routes": sorted(result.solution.routes),
     }
 
 

@@ -18,6 +18,7 @@ where 0 is the depot and $d_(i j)$ the distance from $i$ to $j$.
 + Create the tour $0 -> i -> 0$ for every customer $i$. Stop with an error if a customer cannot be served even alone.
 + Calculate $S_(i j)$ for all pairs and sort them, largest saving first.
 + Go through the pairs. Join two tours if $i$ is the last customer of one and $j$ is the first customer of another, and the joined tour is feasible.
++ Stop with an error if the plan needs more robots than there are.
 + Improve every tour with 2-opt.
 
 Tours are never turned around when they are joined, because the direction matters for time windows.
@@ -40,9 +41,9 @@ The original method only looks at the capacity. Here, a joined tour $0 -> i_1 ->
 
 = Results
 
-*Campus, 15 customers.* The heuristic needs 5 robots and 4.247 km. 2-opt shortens this to 4.225 km, which the mathematical model proves to be optimal.
+*Campus, 15 customers.* There are 5 robots. The heuristic uses all of them and drives 4.247 km. 2-opt shortens this to 4.225 km, which the mathematical model proves to be optimal.
 
-*Benchmark, 100 customers.* The robots have a capacity of 200 and a battery for a distance of 120. The model columns show the best plan that the mathematical model found in 5 minutes, starting from the heuristic solution. Both methods use the same objective, the distance plus 2,752 per robot.
+*Benchmark, 100 customers.* The robots have a capacity of 200 and a battery for a distance of 120. For c201 and c208 the values are 700 and 150, for r201 and r211 they are 1000 and 150. The number of available robots is set to what the heuristic needs. The model columns show the best plan that the mathematical model found in 30 minutes, starting from the heuristic solution. Both methods use the same objective, the distance plus 2,752 per robot.
 
 #let runs = json("../results/benchmark_model.json").instances
 #let savings = json("../results/summary.json").benchmark
@@ -63,9 +64,9 @@ The original method only looks at the capacity. Here, a joined tour $0 -> i_1 ->
   caption: [Robots and distances of the heuristic and the model on the benchmark.],
 )
 
-#figure(image("../results/benchmark.png", width: 50%), caption: [Heuristic, model and lower bound for each instance.])
+#figure(image("../results/benchmark.png", width: 43%), caption: [Heuristic, model and lower bound for each instance.])
 
-The heuristic plans use 158 robots in total and the plans of the model 121. Their distance is 11% longer on average. The difference is largest when time windows are short compared with the working day: 28 robots and not 16 for r101, 25 and not 16 for rc101, 17 and not 11 for r201. The heuristic joins tours by distance only and never undoes a join. An early join can therefore block better combinations, and with short time windows few alternatives are left. For c208 and rc108, both methods use the same number of robots and the distances differ by 3% or less.
+The heuristic plans use 143 robots in total and the plans of the model 105. Their distance is 10% longer on average. The difference is largest when time windows are short compared with the working day: 28 robots and not 16 for r101, 25 and not 16 for rc101, 17 and not 9 for r201. The heuristic joins tours by distance only and never undoes a join. An early join can therefore block better combinations, and with short time windows few alternatives are left. For c201 and rc108, both methods use the same number of robots, and the heuristic plans are 8% and 2% longer.
 
 The strength of the heuristic is speed. It is useful for a quick plan or as a starting point for the model.
 
